@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useToast, useApp } from '../context/AppContext';
-import { TIMELINE_DATA } from '../data/initialData';
+import { useState, useEffect, useCallback } from 'react';
+import { useToast, useApp, API_BASE } from '../context/AppContext';
+import { TIMELINE_DATA, KIND_LABEL, KIND_CSS } from '../data/initialData';
 
 const RECS = [
   {
@@ -28,6 +28,29 @@ export default function AIPage() {
   const [hours,      setHours]       = useState('2시간');
   const [priority,   setPriority]    = useState('높음');
   const [deadline,   setDeadline]    = useState('2026-11-28');
+
+  const [analytics,        setAnalytics]        = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError,   setAnalyticsError]   = useState(null);
+
+  const fetchAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/analytics`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `분석 리포트 조회 실패 (${res.status})`);
+      setAnalytics(data);
+    } catch (err) {
+      setAnalyticsError(err.message || '분석 데이터를 불러오지 못했습니다.');
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics]);
 
   const toggleTag = tag =>
     setActiveTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
@@ -177,6 +200,91 @@ export default function AIPage() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Python Backend Data Analytics Report */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <div className="card-title">SQLite 일정 데이터 분석 리포트</div>
+            <div className="sub" style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>
+              Python(Pandas · NumPy · Matplotlib) 백엔드에서 실시간으로 집계한 결과입니다.
+            </div>
+          </div>
+          <button className="btn-sm-outline" onClick={fetchAnalytics} disabled={analyticsLoading}>
+            {analyticsLoading ? '불러오는 중...' : '새로고침'}
+          </button>
+        </div>
+
+        <div className="card-body">
+          {analyticsLoading ? (
+            <div className="sch-empty">일정 분석 리포트를 불러오는 중입니다...</div>
+          ) : analyticsError ? (
+            <div className="sch-empty">
+              <div>⚠️ {analyticsError}</div>
+              <button className="btn-sm-sage" style={{ marginTop: 10 }} onClick={fetchAnalytics}>
+                다시 시도
+              </button>
+            </div>
+          ) : analytics && (
+            <>
+              {/* 백엔드 NumPy/Pandas 요약 통계 */}
+              <div className="stat-grid">
+                <div className="stat-card" style={{ border: '1px solid var(--border)', boxShadow: 'none' }}>
+                  <div className="stat-label">전체 일정 수</div>
+                  <div className="stat-value">{analytics.total_schedules}개</div>
+                  <div className="stat-sub">
+                    분석 반영 {analytics.analyzed_schedules}개 · 제외 {analytics.excluded_count}개
+                  </div>
+                </div>
+                <div className="stat-card" style={{ border: '1px solid var(--border)', boxShadow: 'none' }}>
+                  <div className="stat-label">주간 총 일정 시간</div>
+                  <div className="stat-value">{analytics.summary.total_hours}시간</div>
+                  <div className="stat-sub">일평균 {analytics.summary.daily_avg}시간</div>
+                </div>
+                <div className="stat-card" style={{ border: '1px solid var(--border)', boxShadow: 'none' }}>
+                  <div className="stat-label">가장 바쁜 요일</div>
+                  <div className="stat-value">
+                    {analytics.busiest_day.day}요일 · {analytics.busiest_day.hours}시간
+                  </div>
+                  <div className="stat-sub">최대 일정 시간 기준</div>
+                </div>
+                <div className="stat-card" style={{ border: '1px solid var(--border)', boxShadow: 'none' }}>
+                  <div className="stat-label">가장 여유로운 요일</div>
+                  <div className="stat-value">
+                    {analytics.freest_day.day}요일 · {analytics.freest_day.hours}시간
+                  </div>
+                  <div className="stat-sub">최소 일정 시간 기준</div>
+                </div>
+              </div>
+
+              {/* 일정 유형별 개수 */}
+              <div style={{ marginBottom: 20 }}>
+                <div className="stat-label" style={{ marginBottom: 8 }}>일정 유형별 개수</div>
+                <div className="tag-row" style={{ marginBottom: 0 }}>
+                  {Object.keys(analytics.kind_counts).length === 0 ? (
+                    <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>등록된 일정이 없습니다.</span>
+                  ) : Object.entries(analytics.kind_counts).map(([kind, count]) => (
+                    <span key={kind} className={`sch-badge ${KIND_CSS[kind] || ''}`}>
+                      {KIND_LABEL[kind] || kind}: {count}개
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Matplotlib 요일별 막대그래프 */}
+              {analytics.chart_image && (
+                <div style={{ textAlign: 'center', border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
+                  <img
+                    src={analytics.chart_image}
+                    alt="요일별 일정 시간 막대그래프"
+                    style={{ maxWidth: '100%', height: 'auto' }}
+                  />
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -6,7 +6,7 @@ const FILTERS = ['all', 'fixed', 'personal'];
 const FILTER_LABEL = { all: '전체', fixed: '고정 일정', personal: '개인 일정' };
 
 export default function SchedulePage() {
-  const { schedules, deleteSchedule } = useApp();
+  const { schedules, loading, error, fetchSchedules, deleteSchedule } = useApp();
   const showToast = useToast();
   const { openModal } = useModal();
   const [filter, setFilter] = useState('all');
@@ -23,10 +23,18 @@ export default function SchedulePage() {
     return s.kind.startsWith('personal');
   });
 
-  const handleDelete = (s) => {
+  const handleEdit = (s) => {
+    openModal(s.kind.startsWith('fixed') ? 'fixed' : 'personal', s);
+  };
+
+  const handleDelete = async (s) => {
     if (window.confirm(`"${s.name}" 일정을 삭제할까요?`)) {
-      deleteSchedule(s.id);
-      showToast(`🗑 "${s.name}" 삭제되었습니다.`);
+      try {
+        await deleteSchedule(s.id);
+        showToast(`🗑 "${s.name}" 삭제되었습니다.`);
+      } catch {
+        // 오류 토스트는 AppContext에서 처리됨
+      }
     }
   };
 
@@ -58,7 +66,14 @@ export default function SchedulePage() {
 
       <div className="sch-list">
         <span className="sch-note">고정 일정은 AI 빈 시간 계산에서 자동 제외됩니다.</span>
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="sch-empty">일정을 불러오는 중입니다...</div>
+        ) : error && schedules.length === 0 ? (
+          <div className="sch-empty">
+            <div>{error}</div>
+            <button className="btn-sm-sage" style={{ marginTop: 10 }} onClick={fetchSchedules}>다시 시도</button>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="sch-empty">일정이 없습니다.</div>
         ) : filtered.map(s => (
           <div key={s.id} className="sch-item">
@@ -68,7 +83,7 @@ export default function SchedulePage() {
               <div className="sch-time">{s.time}</div>
             </div>
             <div className="sch-btns">
-              <button className="btn-xs btn-xs-edit" onClick={() => showToast(`✏️ "${s.name}" 수정 모드`)}>수정</button>
+              <button className="btn-xs btn-xs-edit" onClick={() => handleEdit(s)}>수정</button>
               <button className="btn-xs btn-xs-del"  onClick={() => handleDelete(s)}>삭제</button>
             </div>
           </div>
