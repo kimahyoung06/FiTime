@@ -16,20 +16,12 @@ import matplotlib
 
 # Flask 서버 환경(GUI 창 없음)에서 안전하게 이미지를 생성하기 위해 Agg 백엔드 사용
 matplotlib.use("Agg")
-import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
+import koreanize_matplotlib  # Render 등 리눅스 서버에서도 한글 폰트(NanumGothic)가 깨지지 않도록 적용
 import numpy as np
 import pandas as pd
 
 from database import get_connection
-
-# 시스템에 설치된 한글 폰트 중 첫 번째를 선택해 findfont 경고를 방지
-_AVAILABLE_FONTS = {f.name for f in fm.fontManager.ttflist}
-for _candidate in ("Malgun Gothic", "AppleGothic", "NanumGothic", "DejaVu Sans"):
-    if _candidate in _AVAILABLE_FONTS:
-        plt.rcParams["font.family"] = _candidate
-        break
-plt.rcParams["axes.unicode_minus"] = False
 
 DAYS_ORDER = ["월", "화", "수", "목", "금", "토", "일"]
 TIME_PATTERN = re.compile(r"(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})")
